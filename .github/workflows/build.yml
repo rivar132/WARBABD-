@@ -1,0 +1,47 @@
+name: Build mod jar
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Find the project
+        run: |
+          zip=$(ls warband*source*.zip 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$zip" ]; then
+            echo "Using uploaded $zip"
+            mkdir unpacked
+            unzip -q "$zip" -d unpacked
+            search=unpacked
+          else
+            search=.
+          fi
+          file=$(find "$search" -name build.gradle | awk '{ print length, $0 }' | sort -n | head -n 1 | cut -d' ' -f2-)
+          if [ -z "$file" ]; then
+            echo "::error::No build.gradle found. Upload the project files or the source zip."
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$file")" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          cd "$PROJECT_DIR"
+          set -o pipefail
+          sh ./gradlew build --no-daemon 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Show errors
+        if: failure()
+        run: |
+          {
+            echo "### Copy this and send it to Claude"
+            echo '```'
+            grep -E -A4 'error:|What went wrong|FAILED' "$RUNNER_TEMP/build.log" | head -n 150
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: warband-jar
+          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
+          if-no-files-found: error
