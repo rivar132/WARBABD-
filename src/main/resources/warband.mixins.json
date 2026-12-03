@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "package": "dev.warband.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ConnectionAccessor",
+    "PlayerListMixin",
+    "PlayerMixin",
+    "GamePacketListenerMixin",
+    "ChunkSenderMixin",
+    "PushMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
